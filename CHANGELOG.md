@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0]
+
+### Added
+
+- Animated dots in the editor border and a `timer` setting to hide elapsed time independently.
+
+### Changed
+
+- Replaced `showSpinner` with `indicator`. Use `native` for the built-in spinner or `off` for the previous timer-only behavior. The default is `dots` with the timer enabled.
+
 ## [0.1.3]
 
 ### Changed
