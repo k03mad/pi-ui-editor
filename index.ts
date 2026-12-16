@@ -98,21 +98,17 @@ export default function uiTimer(pi: ExtensionAPI): void {
   });
 
   pi.on('agent_start', () => {
-    if (!editor || !redraw || timer) {
-      return;
+    if (editor && redraw && !timer) {
+      editor.startedAt = performance.now();
+      timer = setInterval(redraw, 1000).unref();
     }
-
-    editor.startedAt = performance.now();
-    timer = setInterval(redraw, 1000).unref();
   });
 
   pi.on('tool_execution_start', () => {
-    if (!editor || !timer || editor.usedTool) {
-      return;
+    if (editor && timer && !editor.usedTool) {
+      editor.usedTool = true;
+      redraw?.();
     }
-
-    editor.usedTool = true;
-    redraw?.();
   });
 
   pi.on('agent_settled', stopTimer);
