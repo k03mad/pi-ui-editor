@@ -11,7 +11,7 @@
 
 Replace [Pi](https://pi.dev)’s working spinner with a timer in the editor border. Quick replies leave the border clear.
 
-![Pi showing 01:23 on the right side of the editor border during a test run](./screenshot.png)
+![Pi showing 01:23 on the right side of the editor border during a test run](./screenshot.svg)
 
 ## Install
 

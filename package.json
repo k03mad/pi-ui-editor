@@ -1,6 +1,6 @@
 {
   "name": "@k03mad/pi-ui-timer",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Show elapsed time in the Pi editor border while the agent works",
   "keywords": [
     "pi-extension",
@@ -50,6 +50,6 @@
     "extensions": [
       "./index.ts"
     ],
-    "image": "https://raw.githubusercontent.com/k03mad/pi-ui-timer/master/screenshot.png"
+    "image": "https://raw.githubusercontent.com/k03mad/pi-ui-timer/master/screenshot.svg"
   }
 }
