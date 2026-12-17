@@ -5,33 +5,48 @@ import {
   CustomEditor,
   type ExtensionAPI,
   type ExtensionContext,
+  estimateTokens,
   getAgentDir,
   type Theme,
 } from '@earendil-works/pi-coding-agent';
 import {mixColors, rgbColor, sliceByColumn, stripTerminalSequences} from '@earendil-works/pi-tui';
 
 interface Config {
-  indicator: 'dots' | 'native' | 'off';
+  indicator: 'dots' | 'star' | 'native' | 'off';
   timer: boolean;
+  tokens: boolean;
 }
 
 const readConfig = async (ui: ExtensionContext['ui']): Promise<Config> => {
-  const config: Config = {indicator: 'dots', timer: true};
+  const config: Config = {indicator: 'dots', timer: true, tokens: true};
 
   try {
     const file = await readFile(path.join(getAgentDir(), 'ext-config.json'), 'utf8');
-    const {indicator, timer} = JSON.parse(file)['ui-timer'] ?? {};
+    const settings = JSON.parse(file)['ui-timer'] ?? {};
+    const {indicator} = settings;
 
-    if (indicator === 'dots' || indicator === 'native' || indicator === 'off') {
+    if (
+      indicator === 'dots' ||
+      indicator === 'star' ||
+      indicator === 'native' ||
+      indicator === 'off'
+    ) {
       config.indicator = indicator;
     } else if (indicator !== undefined) {
-      ui.notify('ui-timer: Expected indicator to be dots, native or off. Using dots.', 'warning');
+      ui.notify(
+        'ui-timer: Expected indicator to be dots, star, native or off. Using dots.',
+        'warning',
+      );
     }
 
-    if (typeof timer === 'boolean') {
-      config.timer = timer;
-    } else if (timer !== undefined) {
-      ui.notify('ui-timer: Expected timer to be a boolean. Timer enabled.', 'warning');
+    for (const key of ['timer', 'tokens'] as const) {
+      const value = settings[key];
+
+      if (typeof value === 'boolean') {
+        config[key] = value;
+      } else if (value !== undefined) {
+        ui.notify(`ui-timer: Expected ${key} to be a boolean. Using true.`, 'warning');
+      }
     }
   } catch (err) {
     if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
@@ -42,6 +57,8 @@ const readConfig = async (ui: ExtensionContext['ui']): Promise<Config> => {
   return config;
 };
 
+const starFrames = '·✢✳✶✻✽✽✻✶✳✢·';
+const starInterval = 170;
 const dotInterval = 110;
 const dotDelay = 150;
 const dotDuration = 230;
@@ -93,7 +110,7 @@ const dots = (color: Paint, age: number, elapsed: number, clock = false): string
     })
     .join('');
 
-const revealClock = (color: Paint, age: number, text: string): string => {
+const reveal = (color: Paint, age: number, text: string): string => {
   const space = gap(color, age - 155);
   const left = Math.floor((text.length - 3) / 2);
   const right = text.length - 3 - left;
@@ -121,22 +138,24 @@ const formatElapsed = (seconds: number): string => {
   return `${hours ? `${hours}:` : ''}${pad(minutes)}:${pad(seconds % 60)}`;
 };
 
+const formatTokens = (tokens: number): string =>
+  `↓ ${tokens < 1000 ? tokens : `${(tokens / 1000).toFixed(1)}k`}`;
+
 export class TimerEditor extends CustomEditor {
   public startedAt: number | undefined;
-  public toolAt: number | undefined;
+  public countersAt: number | undefined;
   public stoppedAt: number | undefined;
   public showTimer = true;
-  public dotTheme: (() => Theme) | undefined;
+  public showTokens = true;
+  public tokens = 0;
+  public previousTokens = 0;
+  public indicator: 'dots' | 'star' | undefined = 'dots';
+  public borderTheme: (() => Theme) | undefined;
   private sample = '';
   private color: Paint | undefined;
 
-  public clockStart(): number {
-    if (!this.showTimer || this.startedAt === undefined) {
-      return Infinity;
-    }
-
-    const start = this.startedAt;
-    return Math.min(start + 15_000, Math.max(start + 5000, this.toolAt ?? Infinity));
+  public get running(): boolean {
+    return this.startedAt !== undefined && this.stoppedAt === undefined;
   }
 
   protected override renderTopBorder(width: number, hiddenLineCount: number): string {
@@ -151,41 +170,79 @@ export class TimerEditor extends CustomEditor {
     const elapsed = end - this.startedAt;
     const reverse = now - end;
     const age = Math.min(elapsed - dotDelay, dotDuration) - reverse;
-    const clockAge = Math.min(end - this.clockStart(), clockDuration) - reverse;
+    const clockAge = now - (this.countersAt ?? this.startedAt);
 
-    if (this.dotTheme && age >= 0) {
+    if (this.borderTheme) {
       const sample = this.borderColor('•');
 
       if (!this.color || sample !== this.sample) {
         this.sample = sample;
-        this.color = paint(this.dotTheme(), sample);
+        this.color = paint(this.borderTheme(), sample);
       }
+    }
 
-      if (stripTerminalSequences(border).startsWith('────────')) {
+    if (this.indicator && this.color && age >= 0) {
+      const size = this.indicator === 'star' ? 5 : 7;
+
+      if (stripTerminalSequences(border).startsWith('─'.repeat(size + 1))) {
         const space = gap(this.color, age - 130);
-        const frame = dots(this.color, age, elapsed - dotDelay);
-        border = `${this.borderColor('──')}${space}${frame}${space}${sliceByColumn(border, 7, width - 7)}`;
+        const phase = elapsed - dotDelay;
+
+        const frame =
+          this.indicator === 'star'
+            ? this.borderColor(
+                starFrames.charAt(Math.floor(phase / starInterval) % starFrames.length),
+              )
+            : dots(this.color, age, phase);
+
+        border =
+          this.borderColor('──') +
+          space +
+          frame +
+          space +
+          sliceByColumn(border, size, width - size);
       }
     }
 
-    if (clockAge < 0) {
+    if (!this.showTimer && !this.showTokens) {
       return border;
     }
 
-    const text = formatElapsed(Math.floor(elapsed / 1000));
-    const size = text.length + 4;
+    // Fill from the right so the clock stays put as the token count grows.
+    const plain = stripTerminalSequences(border);
+    let size = 0;
+    let suffix = '';
 
-    // Reserve room for the entire clock before animating its first frame.
-    if (!stripTerminalSequences(border).endsWith('─'.repeat(size + 1))) {
-      return border;
+    const prepend = (text: string): void => {
+      const field =
+        this.color && clockAge < clockDuration
+          ? reveal(this.color, clockAge, text)
+          : this.borderColor(` ${text} `);
+
+      suffix = field + this.borderColor('──') + suffix;
+      size += text.length + 4;
+    };
+
+    if (this.showTimer) {
+      const clock = formatElapsed(Math.floor(elapsed / 1000));
+
+      if (!plain.endsWith('─'.repeat(clock.length + 5))) {
+        return border;
+      }
+
+      prepend(clock);
     }
 
-    const clock =
-      this.color && clockAge < clockDuration
-        ? revealClock(this.color, clockAge, text)
-        : this.borderColor(` ${text} `);
+    if (this.showTokens) {
+      const waiting = this.running && this.tokens === 0 && this.previousTokens > 0;
+      const text = formatTokens(waiting ? this.previousTokens : this.tokens);
 
-    return sliceByColumn(border, 0, width - size) + clock + this.borderColor('──');
+      if (plain.endsWith('─'.repeat(size + text.length + 5))) {
+        prepend(text);
+      }
+    }
+
+    return size ? sliceByColumn(border, 0, width - size) + suffix : border;
   }
 }
 
@@ -193,18 +250,8 @@ export default function uiTimer(pi: ExtensionAPI): void {
   let editor: TimerEditor | undefined;
   let redraw: (() => void) | undefined;
   let timer: NodeJS.Timeout | undefined;
-
-  const stopTimer = (): void => {
-    clearTimeout(timer);
-    timer = undefined;
-
-    if (editor) {
-      editor.startedAt = undefined;
-      editor.toolAt = undefined;
-      editor.stoppedAt = undefined;
-      redraw?.();
-    }
-  };
+  let completedTokens = 0;
+  let streamedChars = 0;
 
   pi.on('session_start', async (_event, ctx) => {
     if (ctx.mode !== 'tui') {
@@ -214,7 +261,10 @@ export default function uiTimer(pi: ExtensionAPI): void {
     const config = await readConfig(ctx.ui);
     ctx.ui.setWorkingVisible(config.indicator === 'native');
 
-    if (config.indicator !== 'dots' && !config.timer) {
+    const indicator =
+      config.indicator === 'dots' || config.indicator === 'star' ? config.indicator : undefined;
+
+    if (!indicator && !config.timer && !config.tokens) {
       return;
     }
 
@@ -223,10 +273,9 @@ export default function uiTimer(pi: ExtensionAPI): void {
       editor = new TimerEditor(ui, theme, keybindings, {embedWorkingStatus: true});
 
       editor.showTimer = config.timer;
-
-      if (config.indicator === 'dots') {
-        editor.dotTheme = (): Theme => ctx.ui.theme;
-      }
+      editor.showTokens = config.tokens;
+      editor.indicator = indicator;
+      editor.borderTheme = (): Theme => ctx.ui.theme;
 
       return editor;
     });
@@ -241,57 +290,77 @@ export default function uiTimer(pi: ExtensionAPI): void {
 
     const now = performance.now();
     const elapsed = now - editor.startedAt;
-    const clockAge = now - editor.clockStart();
+    const revealing = editor.countersAt !== undefined && now - editor.countersAt < clockDuration;
 
-    if (editor.stoppedAt !== undefined && now - editor.stoppedAt >= clockDuration) {
-      stopTimer();
-      return;
-    }
+    const animating =
+      editor.indicator &&
+      (editor.stoppedAt === undefined
+        ? elapsed < dotDelay + dotDuration
+        : now - editor.stoppedAt < dotDuration);
 
-    let delay = editor.showTimer ? 1000 - (elapsed % 1000) : dotInterval;
+    redraw?.();
 
-    if (editor.dotTheme) {
-      const animating =
-        editor.stoppedAt !== undefined ||
-        elapsed < dotDelay + dotDuration ||
-        (clockAge >= 0 && clockAge < clockDuration);
+    let delay = 35;
 
-      delay = animating ? 35 : Math.min(dotInterval, delay);
+    if (!revealing && !animating) {
+      if (!editor.running) {
+        return;
+      }
+
+      delay = 1000 - (elapsed % 1000);
+
+      if (editor.indicator) {
+        const interval = editor.indicator === 'star' ? starInterval : dotInterval;
+        delay = Math.min(interval - ((elapsed - dotDelay) % interval), delay);
+      }
     }
 
     timer = setTimeout(tick, Math.max(1, Math.ceil(delay))).unref();
-    redraw?.();
   };
 
   pi.on('agent_start', () => {
-    if (editor && (editor.startedAt === undefined || editor.stoppedAt !== undefined)) {
+    if (editor && !editor.running) {
       editor.startedAt = performance.now();
       editor.stoppedAt = undefined;
-      editor.toolAt = undefined;
+      editor.countersAt ??= editor.startedAt;
+      editor.previousTokens = editor.tokens;
+      editor.tokens = 0;
+      completedTokens = 0;
+      streamedChars = 0;
       tick();
     }
   });
 
-  pi.on('tool_execution_start', () => {
-    if (editor?.showTimer && timer && editor.toolAt === undefined) {
-      editor.toolAt = performance.now();
-      tick();
+  pi.on('message_update', ({assistantMessageEvent: event}) => {
+    if (!editor?.running || !editor.showTokens || !('delta' in event)) {
+      return;
     }
+
+    // Match Pi's estimate without re-serializing partial tool arguments on every delta.
+    streamedChars += event.delta.length;
+    editor.tokens = completedTokens + Math.ceil(streamedChars / 4);
+  });
+
+  pi.on('message_end', ({message}) => {
+    if (!editor?.running || !editor.showTokens || message.role !== 'assistant') {
+      return;
+    }
+
+    completedTokens += message.usage.output || estimateTokens(message);
+    streamedChars = 0;
+    editor.tokens = completedTokens;
   });
 
   pi.on('agent_settled', () => {
-    const now = performance.now();
-
-    if (editor?.dotTheme && editor.startedAt !== undefined && now - editor.startedAt >= dotDelay) {
-      editor.stoppedAt = now;
+    if (editor?.running) {
+      editor.stoppedAt = performance.now();
       tick();
-    } else {
-      stopTimer();
     }
   });
 
   pi.on('session_shutdown', () => {
-    stopTimer();
+    clearTimeout(timer);
+    timer = undefined;
     editor = undefined;
     redraw = undefined;
   });

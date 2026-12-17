@@ -9,9 +9,9 @@
 
 # Pi UI Timer
 
-Show animated dots on the left of [Pi](https://pi.dev)’s editor border and elapsed time on the right.
+Track output tokens and elapsed time in [Pi](https://pi.dev)’s editor border while the agent works.
 
-![Pi showing three dots on the left of the editor border and 01:23 on the right](./screenshot.svg)
+![Pi editor border with three dots on the left and 1.2k output tokens and 01:23 on the right](./screenshot.svg)
 
 ## Install
 
@@ -19,27 +19,22 @@ Show animated dots on the left of [Pi](https://pi.dev)’s editor border and ela
 pi install npm:@k03mad/pi-ui-timer
 ```
 
-## Features
-
-- Three dots appear after 150 ms and pulse in the color of the editor border.
-- The timer appears after 15 seconds, or after 5 seconds if Pi uses a tool. It counts from the start of the run.
-- It keeps counting across retries and disappears when Pi finishes or you cancel the run.
-- The timer makes room for Pi’s status messages on narrow screens.
-
 ## Configuration
 
-Both features are enabled by default. To change either one, edit `~/.pi/agent/ext-config.json` and run `/reload`:
+These are the defaults. To change them, edit `~/.pi/agent/ext-config.json` and run `/reload`:
 
 ```json
 {
   "ui-timer": {
     "indicator": "dots",
-    "timer": true
+    "timer": true,
+    "tokens": true
   }
 }
 ```
 
-- `indicator`: `dots` for animated dots, `native` for Pi’s built-in spinner, or `off` for neither.
-- `timer`: set to `false` to hide elapsed time without changing the indicator.
+- `indicator`: `dots`, `star`, `native` (Pi’s built-in spinner), or `off`.
+- `timer`: set to `false` to hide elapsed time.
+- `tokens`: set to `false` to hide the output token count (`↓`). Counts are estimates while streaming.
 
-This extension replaces Pi’s editor when dots or the timer are enabled and may conflict with other custom editors.
+This extension replaces Pi’s editor when `dots`, `star`, or either counter is enabled and may conflict with other custom editors.

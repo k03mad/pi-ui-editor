@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0]
+
+### Added
+
+- A live output token count next to the timer. Set `tokens` to `false` to hide it.
+- An optional pulsing star (`indicator: "star"`). Dots remain the default.
+
+### Changed
+
+- The counters appear on the first request and stay visible after completion or cancellation.
+- The next request restarts the clock immediately and keeps the previous token count until new output arrives.
+
 ## [0.2.1]
 
 ### Changed
