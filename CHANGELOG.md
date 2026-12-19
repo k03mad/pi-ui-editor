@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2]
+
+### Changed
+
+- Simplified how the timer selects and animates the working indicator. Existing settings and animation timing are unchanged.
+
 ## [0.3.1]
 
 ### Changed

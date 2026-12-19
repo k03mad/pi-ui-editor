@@ -11,8 +11,10 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import {mixColors, rgbColor, sliceByColumn, stripTerminalSequences} from '@earendil-works/pi-tui';
 
+const indicators = ['dots', 'star', 'native', 'off'] as const;
+
 interface Config {
-  indicator: 'dots' | 'star' | 'native' | 'off';
+  indicator: (typeof indicators)[number];
   timer: boolean;
   tokens: boolean;
 }
@@ -25,12 +27,7 @@ const readConfig = async (ui: ExtensionContext['ui']): Promise<Config> => {
     const settings = JSON.parse(file)['ui-timer'] ?? {};
     const {indicator} = settings;
 
-    if (
-      indicator === 'dots' ||
-      indicator === 'star' ||
-      indicator === 'native' ||
-      indicator === 'off'
-    ) {
+    if (indicators.includes(indicator)) {
       config.indicator = indicator;
     } else if (indicator !== undefined) {
       ui.notify(
@@ -292,11 +289,8 @@ export default function uiTimer(pi: ExtensionAPI): void {
     const elapsed = now - editor.startedAt;
     const revealing = editor.countersAt !== undefined && now - editor.countersAt < clockDuration;
 
-    const animating =
-      editor.indicator &&
-      (editor.stoppedAt === undefined
-        ? elapsed < dotDelay + dotDuration
-        : now - editor.stoppedAt < dotDuration);
+    const animationStart = editor.stoppedAt ?? editor.startedAt + dotDelay;
+    const animating = editor.indicator && now - animationStart < dotDuration;
 
     redraw?.();
 
