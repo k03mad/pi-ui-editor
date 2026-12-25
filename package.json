@@ -1,6 +1,6 @@
 {
   "name": "@k03mad/pi-ui-timer",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Show an animated indicator, output tokens and elapsed time in the Pi editor border",
   "keywords": [
     "pi-extension",

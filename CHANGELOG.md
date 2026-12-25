@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0]
+
+### Added
+
+- With Pi UI Footer 0.3.0 or later, the editor’s bottom border can show the branch and local changes in the current border color without covering the scroll indicator.
+
 ## [0.3.3]
 
 ### Changed

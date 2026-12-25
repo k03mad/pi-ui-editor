@@ -9,7 +9,14 @@ import {
   getAgentDir,
   type Theme,
 } from '@earendil-works/pi-coding-agent';
-import {mixColors, rgbColor, sliceByColumn, stripTerminalSequences} from '@earendil-works/pi-tui';
+import {
+  mixColors,
+  rgbColor,
+  sliceByColumn,
+  stripTerminalSequences,
+  truncateToWidth,
+  visibleWidth,
+} from '@earendil-works/pi-tui';
 
 const indicators = ['dots', 'star', 'native', 'off'] as const;
 
@@ -148,11 +155,42 @@ export class TimerEditor extends CustomEditor {
   public previousTokens = 0;
   public indicator: 'dots' | 'star' | undefined = 'dots';
   public borderTheme: (() => Theme) | undefined;
+  public bottomBorder: ((width: number, place: (text: string) => boolean) => void) | undefined;
   private sample = '';
   private color: Paint | undefined;
 
   public get running(): boolean {
     return this.startedAt !== undefined && this.stoppedAt === undefined;
+  }
+
+  protected override renderBottomBorder(width: number, hiddenLineCount: number): string {
+    const border = super.renderBottomBorder(width, hiddenLineCount);
+
+    if (!this.bottomBorder || width <= 6) {
+      return border;
+    }
+
+    let result: string | undefined;
+
+    this.bottomBorder(width, text => {
+      if (result || !text) {
+        return false;
+      }
+
+      const label = truncateToWidth(text, width - 6, this.borderColor('…'));
+      const size = visibleWidth(label) + 4;
+      const plain = stripTerminalSequences(border);
+
+      // leave two strokes on each side and keep Pi's scroll indicator intact
+      if (!plain.startsWith('─'.repeat(size + 2))) {
+        return false;
+      }
+
+      result = this.borderColor(`── ${label} `) + sliceByColumn(border, size, width - size);
+      return true;
+    });
+
+    return result ?? border;
   }
 
   protected override renderTopBorder(width: number, hiddenLineCount: number): string {
@@ -273,6 +311,10 @@ export default function uiTimer(pi: ExtensionAPI): void {
       editor.showTokens = config.tokens;
       editor.indicator = indicator;
       editor.borderTheme = (): Theme => ctx.ui.theme;
+
+      editor.bottomBorder = (width, place): void => {
+        pi.events.emit('ui-timer:bottom-border', {width, place});
+      };
 
       return editor;
     });

@@ -35,4 +35,4 @@ These are the defaults. To change them, edit `~/.pi/agent/ext-config.json` and r
 - `timer`: set to `false` to hide elapsed time.
 - `tokens`: set to `false` to hide the output token count (`↓`). Counts are estimates while streaming.
 
-This extension replaces Pi’s editor when `dots`, `star`, or either counter is enabled and may conflict with other custom editors.
+This extension replaces Pi’s editor when `dots`, `star`, or either counter is enabled and may conflict with other custom editors. With [Pi UI Footer](https://github.com/k03mad/pi-ui-footer), the bottom border can show the branch and local changes when the footer runs out of space.
