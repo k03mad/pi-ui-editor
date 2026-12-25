@@ -1,5 +1,5 @@
 {
-  "name": "@k03mad/pi-ui-timer",
+  "name": "@k03mad/pi-ui-editor",
   "version": "0.5.0",
   "description": "Show an animated indicator, output tokens and elapsed time in the Pi editor border",
   "keywords": [
@@ -14,7 +14,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/k03mad/pi-ui-timer.git"
+    "url": "git+https://github.com/k03mad/pi-ui-editor.git"
   },
   "files": [
     "index.ts",
@@ -50,6 +50,6 @@
     "extensions": [
       "./index.ts"
     ],
-    "image": "https://raw.githubusercontent.com/k03mad/pi-ui-timer/master/screenshot.svg"
+    "image": "https://raw.githubusercontent.com/k03mad/pi-ui-editor/master/screenshot.svg"
   }
 }

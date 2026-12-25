@@ -31,14 +31,14 @@ const readConfig = async (ui: ExtensionContext['ui']): Promise<Config> => {
 
   try {
     const file = await readFile(path.join(getAgentDir(), 'ext-config.json'), 'utf8');
-    const settings = JSON.parse(file)['ui-timer'] ?? {};
+    const settings = JSON.parse(file)['ui-editor'] ?? {};
     const {indicator} = settings;
 
     if (indicators.includes(indicator)) {
       config.indicator = indicator;
     } else if (indicator !== undefined) {
       ui.notify(
-        'ui-timer: Expected indicator to be dots, star, native or off. Using dots.',
+        'ui-editor: Expected indicator to be dots, star, native or off. Using dots.',
         'warning',
       );
     }
@@ -49,12 +49,12 @@ const readConfig = async (ui: ExtensionContext['ui']): Promise<Config> => {
       if (typeof value === 'boolean') {
         config[key] = value;
       } else if (value !== undefined) {
-        ui.notify(`ui-timer: Expected ${key} to be a boolean. Using true.`, 'warning');
+        ui.notify(`ui-editor: Expected ${key} to be a boolean. Using true.`, 'warning');
       }
     }
   } catch (err) {
     if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
-      ui.notify('ui-timer: Cannot read ext-config.json. Using defaults.', 'warning');
+      ui.notify('ui-editor: Cannot read ext-config.json. Using defaults.', 'warning');
     }
   }
 
@@ -145,7 +145,7 @@ const formatElapsed = (seconds: number): string => {
 const formatTokens = (tokens: number): string =>
   `↓ ${tokens < 1000 ? tokens : `${(tokens / 1000).toFixed(1)}k`}`;
 
-export class TimerEditor extends CustomEditor {
+export class StatusEditor extends CustomEditor {
   public startedAt: number | undefined;
   public countersAt: number | undefined;
   public stoppedAt: number | undefined;
@@ -281,8 +281,8 @@ export class TimerEditor extends CustomEditor {
   }
 }
 
-export default function uiTimer(pi: ExtensionAPI): void {
-  let editor: TimerEditor | undefined;
+export default function uiEditor(pi: ExtensionAPI): void {
+  let editor: StatusEditor | undefined;
   let redraw: (() => void) | undefined;
   let timer: NodeJS.Timeout | undefined;
   let completedTokens = 0;
@@ -305,7 +305,7 @@ export default function uiTimer(pi: ExtensionAPI): void {
 
     ctx.ui.setEditorComponent((ui, theme, keybindings) => {
       redraw = (): void => ui.requestRender();
-      editor = new TimerEditor(ui, theme, keybindings, {embedWorkingStatus: true});
+      editor = new StatusEditor(ui, theme, keybindings, {embedWorkingStatus: true});
 
       editor.showTimer = config.timer;
       editor.showTokens = config.tokens;
@@ -313,7 +313,7 @@ export default function uiTimer(pi: ExtensionAPI): void {
       editor.borderTheme = (): Theme => ctx.ui.theme;
 
       editor.bottomBorder = (width, place): void => {
-        pi.events.emit('ui-timer:bottom-border', {width, place});
+        pi.events.emit('ui-editor:bottom-border', {width, place});
       };
 
       return editor;

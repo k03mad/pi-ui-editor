@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0]
+
+### Changed
+
+- **Breaking:** Install `@k03mad/pi-ui-editor` instead of `@k03mad/pi-ui-timer` and rename the `ui-timer` section in `ext-config.json` to `ui-editor`.
+- Update Pi UI Footer to 0.4.0 or later to show the branch in the editor border when the footer runs out of space.
+
 ## [0.4.0]
 
 ### Added

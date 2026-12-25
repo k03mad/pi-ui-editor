@@ -1,8 +1,8 @@
 import type {ExtensionAPI, Theme} from '@earendil-works/pi-coding-agent';
 
-import {TimerEditor} from '../index.ts';
+import {StatusEditor} from '../index.ts';
 
-class PreviewEditor extends TimerEditor {
+class PreviewEditor extends StatusEditor {
   protected override renderTopBorder(width: number, hiddenLineCount: number): string {
     // freeze the indicator and both counters on every repaint
     this.startedAt = performance.now() - 83_800;
