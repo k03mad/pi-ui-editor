@@ -126,8 +126,10 @@ test('renders elapsed time and streamed tokens, freezes totals and negotiates th
 
   const placed: boolean[] = [];
 
-  events.mock.mockImplementation((_name: string, {place}: {place: (text: string) => boolean}) => {
-    placed.push(place(''), place('footer'), place('other'));
+  events.mock.mockImplementation((name: string, {place}: {place: (text: string) => boolean}) => {
+    if (name === 'ui-editor:bottom-border') {
+      placed.push(place(''), place('footer'), place('other'));
+    }
   });
 
   for (const indicator of ['dots', 'star', 'off']) {
@@ -152,7 +154,11 @@ test('renders elapsed time and streamed tokens, freezes totals and negotiates th
       return lines.join('\n');
     };
 
+    events.mock.resetCalls();
+    placed.length = 0;
     assert.match(render(), /footer/u);
+    assert.equal(events.mock.calls[0]?.arguments[0], 'ui-editor:bottom-border');
+    assert.equal(events.mock.calls[0]?.arguments[1].width, 80);
 
     if (indicator === 'star' && view.borderTheme) {
       const light = Object.assign(view.borderTheme(), {appearance: 'light' as const});
@@ -184,7 +190,13 @@ test('renders elapsed time and streamed tokens, freezes totals and negotiates th
     emit('message_update', {assistantMessageEvent: {delta: '12345'}});
     assert.equal(view.tokens, 2);
     emit('message_end', {message: {role: 'user'}});
-    emit('message_end', {message: {role: 'assistant', usage: {output: 1234}}});
+    emit('message_end', {message: {role: 'assistant', usage: {output: 10}}});
+    assert.match(render(), /↓ 10\b/u);
+    emit('message_update', {assistantMessageEvent: {delta: 'next'}});
+    assert.match(render(), /↓ 11\b/u);
+    emit('message_end', {message: {role: 'assistant', usage: {output: 7}}});
+    assert.match(render(), /↓ 17\b/u);
+    emit('message_end', {message: {role: 'assistant', usage: {output: 1217}}});
     assert.match(render(), /↓ 1.2k/u);
     now = 3_661_000;
     emit('agent_settled');
@@ -192,8 +204,14 @@ test('renders elapsed time and streamed tokens, freezes totals and negotiates th
     now += 400;
     t.mock.timers.tick(500);
     assert.match(render(), /1:01:01/u);
+    now += 3000;
+    t.mock.timers.tick(3000);
+    assert.match(render(), /1:01:01/u);
+    assert.match(render(), /↓ 1\.2k/u);
     emit('agent_start');
-    assert.match(render(), /1.2k/u);
+    assert.match(render(), /1\.2k/u);
+    emit('message_update', {assistantMessageEvent: {delta: 'next'}});
+    assert.match(render(), /↓ 1(?![.\d])/u);
 
     emit('message_end', {
       message: {role: 'assistant', usage: {output: 0}, content: [{type: 'text', text: 'hello'}]},
