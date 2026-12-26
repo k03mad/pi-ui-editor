@@ -1,6 +1,6 @@
 import type {ExtensionAPI, Theme} from '@earendil-works/pi-coding-agent';
 
-import {StatusEditor} from '../index.ts';
+import {StatusEditor} from '../app/index.ts';
 
 class PreviewEditor extends StatusEditor {
   protected override renderTopBorder(width: number, hiddenLineCount: number): string {

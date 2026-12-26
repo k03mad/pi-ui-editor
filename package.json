@@ -17,7 +17,7 @@
     "url": "git+https://github.com/k03mad/pi-ui-editor.git"
   },
   "files": [
-    "index.ts",
+    "app",
     "CHANGELOG.md"
   ],
   "type": "module",
@@ -48,7 +48,7 @@
   },
   "pi": {
     "extensions": [
-      "./index.ts"
+      "./app/index.ts"
     ],
     "image": "https://raw.githubusercontent.com/k03mad/pi-ui-editor/master/screenshot.svg"
   }
